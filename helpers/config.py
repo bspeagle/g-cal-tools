@@ -33,10 +33,11 @@ def get_float_env(key: str, default: float) -> float:
 
 
 # Rate Limiting Configuration
-BATCH_SIZE = get_int_env('BATCH_SIZE', 50)
-BATCH_DELAY_SECONDS = get_float_env('BATCH_DELAY_SECONDS', 1.2)
-MAX_RETRIES = get_int_env('MAX_RETRIES', 3)
-RETRY_DELAY_SECONDS = get_float_env('RETRY_DELAY_SECONDS', 2.0)
+# More conservative defaults to avoid quota issues
+BATCH_SIZE = get_int_env('BATCH_SIZE', 30)  # Reduced from 50
+BATCH_DELAY_SECONDS = get_float_env('BATCH_DELAY_SECONDS', 2.0)  # Increased from 1.2
+MAX_RETRIES = get_int_env('MAX_RETRIES', 2)  # Reduced from 3 (retries count against quota!)
+RETRY_DELAY_SECONDS = get_float_env('RETRY_DELAY_SECONDS', 5.0)  # Increased from 2.0
 
 # Validate configuration
 if not 1 <= BATCH_SIZE <= 100:

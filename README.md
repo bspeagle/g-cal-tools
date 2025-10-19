@@ -267,26 +267,33 @@ cp .env.example .env
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `BATCH_SIZE` | `50` | Number of events per batch request (max 100) |
-| `BATCH_DELAY_SECONDS` | `1.2` | Delay between batches in seconds |
-| `MAX_RETRIES` | `3` | Number of retry attempts for rate limit errors |
-| `RETRY_DELAY_SECONDS` | `2.0` | Initial retry delay (exponential backoff) |
+| `BATCH_SIZE` | `30` | Number of events per batch request (max 100) |
+| `BATCH_DELAY_SECONDS` | `2.0` | Delay between batches in seconds |
+| `MAX_RETRIES` | `2` | Number of retry attempts for rate limit errors |
+| `RETRY_DELAY_SECONDS` | `5.0` | Initial retry delay (exponential backoff) |
 
 #### **Example `.env` file:**
 
 ```bash
-# Increase batch size for faster processing (if you have higher quota)
-BATCH_SIZE=75
+# Conservative settings (recommended for large clones)
+BATCH_SIZE=30
+BATCH_DELAY_SECONDS=2.0
+MAX_RETRIES=2
+RETRY_DELAY_SECONDS=5.0
 
-# Reduce delay between batches (risky - may hit rate limits)
-BATCH_DELAY_SECONDS=1.0
-
-# More aggressive retries
-MAX_RETRIES=5
-RETRY_DELAY_SECONDS=3.0
+# Faster settings (only if you have higher quota or small clones)
+BATCH_SIZE=50
+BATCH_DELAY_SECONDS=1.5
+MAX_RETRIES=2
+RETRY_DELAY_SECONDS=5.0
 ```
 
-**Note:** Google Calendar API has a limit of 60 requests per minute. The defaults are set to safely stay under this limit (~50 req/min).
+**⚠️ Important Notes:**
+- **Google Calendar API has a limit of 60 requests per minute**
+- **Retries count against your quota** - each retry uses more quota!
+- The defaults (30 batch size + 2s delay) = ~30 requests/min (safe)
+- For large event clones (>1000 events), use conservative settings
+- If you hit rate limits, increase `BATCH_DELAY_SECONDS` or reduce `BATCH_SIZE`
 
 ---
 
