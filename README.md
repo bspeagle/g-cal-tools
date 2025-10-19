@@ -182,7 +182,7 @@ You'll need a Google Cloud project with Calendar API enabled:
 ### **Step 1: Clone the Repository**
 
 ```bash
-git clone https://github.com/yourusername/g_cal_tools.git
+git clone https://github.com/bspeagle/g_cal_tools.git
 cd g_cal_tools
 ```
 

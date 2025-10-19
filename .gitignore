@@ -28,11 +28,14 @@ env/
 # Google Calendar API Credentials
 config/credentials.json
 config/token.json
-*.json
+
+# Environment variables
+.env
 
 # IDE
 .vscode/
 .idea/
+.windsurfrules
 *.swp
 *.swo
 *~
@@ -40,6 +43,3 @@ config/token.json
 # OS
 .DS_Store
 Thumbs.db
-
-# Environment variables
-.env
