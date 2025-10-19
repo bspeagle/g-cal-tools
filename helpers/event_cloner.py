@@ -1,0 +1,204 @@
+"""
+Event Cloning Helper
+
+Handles cloning events between Google Calendars with field preservation.
+"""
+
+from typing import List, Dict, Any, Optional
+from datetime import datetime
+from copy import deepcopy
+
+
+class EventCloner:
+    """Handles cloning of Google Calendar events"""
+    
+    # Fields to exclude when cloning (read-only or system-generated)
+    EXCLUDED_FIELDS = {
+        'kind', 'etag', 'id', 'status', 'htmlLink', 'created', 'updated',
+        'creator', 'organizer', 'iCalUID', 'sequence', 'recurringEventId',
+        'originalStartTime', 'hangoutLink'
+    }
+    
+    # Fields to preserve when cloning
+    PRESERVED_FIELDS = {
+        'summary', 'description', 'location', 'colorId', 'start', 'end',
+        'recurrence', 'transparency', 'visibility', 'attendees', 'reminders',
+        'attachments', 'extendedProperties', 'conferenceData', 'gadget',
+        'anyoneCanAddSelf', 'guestsCanInviteOthers', 'guestsCanModify',
+        'guestsCanSeeOtherGuests', 'source', 'endTimeUnspecified'
+    }
+    
+    def __init__(self, calendar_service):
+        """
+        Initialize event cloner.
+        
+        Args:
+            calendar_service: CalendarService instance
+        """
+        self.calendar_service = calendar_service
+    
+    def prepare_event_for_cloning(self, event: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Prepares an event for cloning by removing read-only fields.
+        
+        Args:
+            event: Original event dictionary
+            
+        Returns:
+            Cleaned event dictionary ready for insertion
+        """
+        cloned_event = {}
+        
+        # Copy only the fields we want to preserve
+        for field in self.PRESERVED_FIELDS:
+            if field in event:
+                cloned_event[field] = deepcopy(event[field])
+        
+        # Handle attendees specially - reset response status
+        if 'attendees' in cloned_event:
+            for attendee in cloned_event['attendees']:
+                # Remove organizer flag and response status
+                attendee.pop('organizer', None)
+                attendee.pop('self', None)
+                attendee['responseStatus'] = 'needsAction'
+        
+        # Ensure required fields exist
+        if 'start' not in cloned_event or 'end' not in cloned_event:
+            raise ValueError("Event missing required start/end time")
+        
+        return cloned_event
+    
+    def clone_events(
+        self,
+        source_calendar_id: str,
+        destination_calendar_id: str,
+        time_min: Optional[str] = None,
+        time_max: Optional[str] = None,
+        include_attendees: bool = True,
+        include_reminders: bool = True
+    ) -> Dict[str, Any]:
+        """
+        Clones events from source calendar to destination calendar.
+        
+        Args:
+            source_calendar_id: Source calendar identifier
+            destination_calendar_id: Destination calendar identifier
+            time_min: RFC3339 timestamp for earliest event (optional)
+            time_max: RFC3339 timestamp for latest event (optional)
+            include_attendees: Whether to copy attendee information
+            include_reminders: Whether to copy reminder settings
+            
+        Returns:
+            Dictionary with cloning statistics and results
+        """
+        results = {
+            'total_events': 0,
+            'cloned': 0,
+            'skipped': 0,
+            'failed': 0,
+            'errors': []
+        }
+        
+        # Fetch events from source calendar
+        try:
+            events = self.calendar_service.list_events(
+                calendar_id=source_calendar_id,
+                time_min=time_min,
+                time_max=time_max,
+                single_events=True  # Expand recurring events
+            )
+            results['total_events'] = len(events)
+        except Exception as e:
+            results['errors'].append({
+                'step': 'fetch_events',
+                'error': str(e)
+            })
+            return results
+        
+        # Clone each event
+        for event in events:
+            try:
+                # Skip cancelled events
+                if event.get('status') == 'cancelled':
+                    results['skipped'] += 1
+                    continue
+                
+                # Prepare event for cloning
+                cloned_event = self.prepare_event_for_cloning(event)
+                
+                # Apply filters
+                if not include_attendees:
+                    cloned_event.pop('attendees', None)
+                
+                if not include_reminders:
+                    cloned_event.pop('reminders', None)
+                
+                # Create event in destination calendar
+                self.calendar_service.create_event(
+                    calendar_id=destination_calendar_id,
+                    event_data=cloned_event
+                )
+                results['cloned'] += 1
+                
+            except Exception as e:
+                results['failed'] += 1
+                results['errors'].append({
+                    'event': event.get('summary', 'Unknown Event'),
+                    'start': event.get('start', {}).get('dateTime', 'Unknown'),
+                    'error': str(e)
+                })
+        
+        return results
+    
+    def get_event_summary(self, event: Dict[str, Any]) -> str:
+        """
+        Creates a human-readable summary of an event.
+        
+        Args:
+            event: Event dictionary
+            
+        Returns:
+            Formatted event summary string
+        """
+        summary = event.get('summary', '(No title)')
+        start = event.get('start', {})
+        
+        # Get start time
+        if 'dateTime' in start:
+            start_time = start['dateTime']
+        elif 'date' in start:
+            start_time = start['date']
+        else:
+            start_time = 'Unknown time'
+        
+        return f"{summary} @ {start_time}"
+    
+    def count_events_in_range(
+        self,
+        calendar_id: str,
+        time_min: Optional[str] = None,
+        time_max: Optional[str] = None
+    ) -> int:
+        """
+        Counts events in a calendar within the specified time range.
+        
+        Args:
+            calendar_id: Calendar identifier
+            time_min: RFC3339 timestamp for earliest event (optional)
+            time_max: RFC3339 timestamp for latest event (optional)
+            
+        Returns:
+            Number of events found
+        """
+        try:
+            events = self.calendar_service.list_events(
+                calendar_id=calendar_id,
+                time_min=time_min,
+                time_max=time_max,
+                single_events=True
+            )
+            # Exclude cancelled events
+            active_events = [e for e in events if e.get('status') != 'cancelled']
+            return len(active_events)
+        except Exception:
+            return 0
