@@ -133,7 +133,7 @@ sequenceDiagram
 ### **Project Structure**
 
 ```
-g_cal_tools/
+g-cal-tools/
 ├── main.py                      # CLI entry point & user interface
 ├── requirements.txt             # Python dependencies
 ├── .gitignore                  # Git ignore rules
@@ -182,8 +182,8 @@ You'll need a Google Cloud project with Calendar API enabled:
 ### **Step 1: Clone the Repository**
 
 ```bash
-git clone https://github.com/bspeagle/g_cal_tools.git
-cd g_cal_tools
+git clone https://github.com/bspeagle/g-cal-tools.git
+cd g-cal-tools
 ```
 
 ### **Step 2: Create Virtual Environment**
