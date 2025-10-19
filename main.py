@@ -140,9 +140,9 @@ def clone_calendar_events(calendar_service: CalendarService):
         console.print("\n[bold]Step 3: Configure date range (optional)[/bold]")
         time_min, time_max = get_date_range()
         
-        # Count events
+        # Count events and check for duplicates
         event_cloner = EventCloner(calendar_service)
-        with console.status("[bold green]Counting events..."):
+        with console.status("[bold green]Analyzing events..."):
             event_count = event_cloner.count_events_in_range(
                 source_cal['id'], time_min, time_max
             )
@@ -199,7 +199,7 @@ def clone_calendar_events(calendar_service: CalendarService):
         # Display results
         console.print("\n[bold cyan]═══ Cloning Results ═══[/bold cyan]")
         console.print(f"[green]✓ Successfully cloned:[/green] {results['cloned']}")
-        console.print(f"[yellow]⊘ Skipped:[/yellow] {results['skipped']}")
+        console.print(f"[yellow]⊘ Skipped (duplicates/cancelled):[/yellow] {results['skipped']}")
         console.print(f"[red]✗ Failed:[/red] {results['failed']}")
         
         if results['errors']:

@@ -4,9 +4,11 @@ Event Cloning Helper
 Handles cloning events between Google Calendars with field preservation.
 """
 
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set
 from datetime import datetime
 from copy import deepcopy
+import hashlib
+import json
 
 
 class EventCloner:
@@ -36,6 +38,49 @@ class EventCloner:
             calendar_service: CalendarService instance
         """
         self.calendar_service = calendar_service
+    
+    def _create_event_signature(self, event: Dict[str, Any]) -> str:
+        """
+        Creates a unique signature for an event based on key fields.
+        
+        Args:
+            event: Event dictionary
+            
+        Returns:
+            MD5 hash signature of the event
+        """
+        # Use summary, start, and end as the signature components
+        signature_data = {
+            'summary': event.get('summary', ''),
+            'start': event.get('start', {}),
+            'end': event.get('end', {})
+        }
+        
+        signature_str = json.dumps(signature_data, sort_keys=True)
+        return hashlib.md5(signature_str.encode()).hexdigest()
+    
+    def _get_existing_event_signatures(self, calendar_id: str) -> Set[str]:
+        """
+        Gets signatures of all existing events in a calendar.
+        
+        Args:
+            calendar_id: Calendar identifier
+            
+        Returns:
+            Set of event signatures
+        """
+        signatures = set()
+        try:
+            events = self.calendar_service.list_events(
+                calendar_id=calendar_id,
+                single_events=True
+            )
+            for event in events:
+                if event.get('status') != 'cancelled':
+                    signatures.add(self._create_event_signature(event))
+        except Exception:
+            pass  # If we can't fetch existing events, proceed without dedup
+        return signatures
     
     def prepare_event_for_cloning(self, event: Dict[str, Any]) -> Dict[str, Any]:
         """
@@ -101,6 +146,9 @@ class EventCloner:
             'errors': []
         }
         
+        # Get existing event signatures from destination to prevent duplicates
+        existing_signatures = self._get_existing_event_signatures(destination_calendar_id)
+        
         # Fetch events from source calendar
         try:
             events = self.calendar_service.list_events(
@@ -123,6 +171,12 @@ class EventCloner:
             try:
                 # Skip cancelled events
                 if event.get('status') == 'cancelled':
+                    results['skipped'] += 1
+                    continue
+                
+                # Check for duplicates
+                event_signature = self._create_event_signature(event)
+                if event_signature in existing_signatures:
                     results['skipped'] += 1
                     continue
                 
