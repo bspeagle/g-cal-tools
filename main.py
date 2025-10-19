@@ -181,9 +181,14 @@ def clone_calendar_events(calendar_service: CalendarService):
             TaskProgressColumn(),
             console=console
         ) as progress:
-            task = progress.add_task("[cyan]Cloning events...", total=event_count)
+            task = progress.add_task("[cyan]Cloning events...", total=100)
+            task_initialized = [False]  # Use list to modify in nested function
             
             def update_progress(completed, total):
+                # First callback sets the actual total
+                if not task_initialized[0]:
+                    progress.update(task, total=total)
+                    task_initialized[0] = True
                 progress.update(task, completed=completed)
             
             results = event_cloner.clone_events(
@@ -195,6 +200,14 @@ def clone_calendar_events(calendar_service: CalendarService):
                 include_reminders=include_reminders,
                 progress_callback=update_progress
             )
+            
+            # Ensure progress bar shows 100% when complete
+            if task_initialized[0]:
+                # Had events to clone, mark as complete
+                progress.update(task, completed=progress.tasks[task].total)
+            else:
+                # No events were cloned (all duplicates/skipped)
+                progress.update(task, completed=100, total=100)
         
         # Display results
         console.print("\n[bold cyan]═══ Cloning Results ═══[/bold cyan]")
