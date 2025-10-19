@@ -6,6 +6,7 @@ Provides high-level interface for Google Calendar API operations.
 
 from typing import List, Dict, Optional, Any, Callable
 from datetime import datetime
+import time
 from googleapiclient.errors import HttpError
 from googleapiclient.http import BatchHttpRequest
 
@@ -221,17 +222,50 @@ class CalendarService:
                     event_data.get('summary', 'Unknown')
                 ))
             
-            # Execute the batch
-            try:
-                batch.execute()
-            except Exception as e:
-                # If entire batch fails, mark all as failed
-                failed_count = len(batch_events)
-                results['failed'] += failed_count
-                results['errors'].append({
-                    'event': 'Batch request',
-                    'error': f'Batch failed: {str(e)}'
-                })
+            # Execute the batch with retry logic
+            max_retries = 3
+            retry_delay = 2  # seconds
+            
+            for attempt in range(max_retries):
+                try:
+                    batch.execute()
+                    break  # Success, exit retry loop
+                except HttpError as e:
+                    if e.resp.status == 403 and 'rateLimitExceeded' in str(e):
+                        if attempt < max_retries - 1:
+                            # Rate limit hit, wait and retry
+                            time.sleep(retry_delay * (2 ** attempt))  # Exponential backoff
+                            continue
+                        else:
+                            # Max retries reached, mark as failed
+                            failed_count = len(batch_events)
+                            results['failed'] += failed_count
+                            results['errors'].append({
+                                'event': 'Batch request',
+                                'error': f'Rate limit exceeded after {max_retries} retries'
+                            })
+                    else:
+                        # Other error, mark as failed
+                        failed_count = len(batch_events)
+                        results['failed'] += failed_count
+                        results['errors'].append({
+                            'event': 'Batch request',
+                            'error': f'Batch failed: {str(e)}'
+                        })
+                        break
+                except Exception as e:
+                    # Non-HTTP error
+                    failed_count = len(batch_events)
+                    results['failed'] += failed_count
+                    results['errors'].append({
+                        'event': 'Batch request',
+                        'error': f'Batch failed: {str(e)}'
+                    })
+                    break
+            
+            # Add delay between batches to respect rate limits
+            if i + batch_size < len(events_data):
+                time.sleep(1.2)  # 1.2 seconds between batches = ~50 requests/min
             
             # Report progress
             if progress_callback:
