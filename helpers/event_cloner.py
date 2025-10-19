@@ -206,7 +206,6 @@ class EventCloner:
             batch_results = self.calendar_service.batch_create_events(
                 calendar_id=destination_calendar_id,
                 events_data=events_to_clone,
-                batch_size=50,
                 progress_callback=progress_callback
             )
             

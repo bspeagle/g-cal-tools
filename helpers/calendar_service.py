@@ -10,6 +10,8 @@ import time
 from googleapiclient.errors import HttpError
 from googleapiclient.http import BatchHttpRequest
 
+from .config import BATCH_SIZE, BATCH_DELAY_SECONDS, MAX_RETRIES, RETRY_DELAY_SECONDS
+
 
 class CalendarServiceError(Exception):
     """Custom exception for calendar service errors"""
@@ -171,7 +173,7 @@ class CalendarService:
         self, 
         calendar_id: str, 
         events_data: List[Dict[str, Any]],
-        batch_size: int = 50,
+        batch_size: Optional[int] = None,
         progress_callback: Optional[Callable[[int, int], None]] = None
     ) -> Dict[str, Any]:
         """
@@ -180,12 +182,15 @@ class CalendarService:
         Args:
             calendar_id: Calendar identifier
             events_data: List of event data dictionaries
-            batch_size: Number of requests per batch (max 100, default 50)
+            batch_size: Number of requests per batch (uses env config if not specified)
             progress_callback: Optional callback(completed, total) for progress
             
         Returns:
             Dictionary with success/failure counts and details
         """
+        # Use configured batch size if not specified
+        if batch_size is None:
+            batch_size = BATCH_SIZE
         results = {
             'total': len(events_data),
             'success': 0,
@@ -223,18 +228,15 @@ class CalendarService:
                 ))
             
             # Execute the batch with retry logic
-            max_retries = 3
-            retry_delay = 2  # seconds
-            
-            for attempt in range(max_retries):
+            for attempt in range(MAX_RETRIES):
                 try:
                     batch.execute()
                     break  # Success, exit retry loop
                 except HttpError as e:
                     if e.resp.status == 403 and 'rateLimitExceeded' in str(e):
-                        if attempt < max_retries - 1:
+                        if attempt < MAX_RETRIES - 1:
                             # Rate limit hit, wait and retry
-                            time.sleep(retry_delay * (2 ** attempt))  # Exponential backoff
+                            time.sleep(RETRY_DELAY_SECONDS * (2 ** attempt))  # Exponential backoff
                             continue
                         else:
                             # Max retries reached, mark as failed
@@ -242,7 +244,7 @@ class CalendarService:
                             results['failed'] += failed_count
                             results['errors'].append({
                                 'event': 'Batch request',
-                                'error': f'Rate limit exceeded after {max_retries} retries'
+                                'error': f'Rate limit exceeded after {MAX_RETRIES} retries'
                             })
                     else:
                         # Other error, mark as failed
@@ -265,7 +267,7 @@ class CalendarService:
             
             # Add delay between batches to respect rate limits
             if i + batch_size < len(events_data):
-                time.sleep(1.2)  # 1.2 seconds between batches = ~50 requests/min
+                time.sleep(BATCH_DELAY_SECONDS)
             
             # Report progress
             if progress_callback:

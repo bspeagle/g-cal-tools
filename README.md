@@ -255,9 +255,38 @@ config/
 └── token.json         # Auto-generated after first authentication
 ```
 
-### **Environment Variables**
+### **Environment Variables (Optional)**
 
-Currently, no environment variables are required. All configuration is handled through the `config/` directory.
+You can customize rate limiting behavior by creating a `.env` file in the project root. Copy `.env.example` to get started:
+
+```bash
+cp .env.example .env
+```
+
+#### **Available Configuration:**
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `BATCH_SIZE` | `50` | Number of events per batch request (max 100) |
+| `BATCH_DELAY_SECONDS` | `1.2` | Delay between batches in seconds |
+| `MAX_RETRIES` | `3` | Number of retry attempts for rate limit errors |
+| `RETRY_DELAY_SECONDS` | `2.0` | Initial retry delay (exponential backoff) |
+
+#### **Example `.env` file:**
+
+```bash
+# Increase batch size for faster processing (if you have higher quota)
+BATCH_SIZE=75
+
+# Reduce delay between batches (risky - may hit rate limits)
+BATCH_DELAY_SECONDS=1.0
+
+# More aggressive retries
+MAX_RETRIES=5
+RETRY_DELAY_SECONDS=3.0
+```
+
+**Note:** Google Calendar API has a limit of 60 requests per minute. The defaults are set to safely stay under this limit (~50 req/min).
 
 ---
 
