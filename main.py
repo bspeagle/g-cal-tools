@@ -13,6 +13,7 @@ from rich.console import Console
 from rich.table import Table
 from rich.panel import Panel
 from rich.prompt import Prompt, Confirm
+from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn
 from rich import print as rprint
 
 from helpers.auth import get_calendar_service, verify_authentication, AuthenticationError
@@ -35,12 +36,7 @@ def print_banner():
 
 
 def display_calendars(calendars):
-    """
-    Display calendars in a formatted table.
-    
-    Args:
-        calendars: List of calendar dictionaries
-    """
+    """Display calendars in a formatted table"""
     table = Table(title="📅 Available Calendars", show_header=True, header_style="bold magenta")
     table.add_column("#", style="cyan", width=4)
     table.add_column("Calendar Name", style="green")
@@ -49,83 +45,50 @@ def display_calendars(calendars):
     
     for idx, cal in enumerate(calendars, 1):
         primary = "✓" if cal.get('primary') else ""
-        table.add_row(
-            str(idx),
-            cal['summary'],
-            cal['access_role'],
-            primary
-        )
+        table.add_row(str(idx), cal['summary'], cal['access_role'], primary)
     
     console.print(table)
 
 
 def select_calendar(calendars, prompt_text="Select calendar"):
-    """
-    Prompts user to select a calendar from the list.
-    
-    Args:
-        calendars: List of calendar dictionaries
-        prompt_text: Custom prompt message
-        
-    Returns:
-        Selected calendar dictionary or None if cancelled
-    """
+    """Prompts user to select a calendar from the list"""
     while True:
-        choice = Prompt.ask(
-            f"{prompt_text} (1-{len(calendars)}, or 'c' to cancel)",
-            default="c"
-        )
-        
+        choice = Prompt.ask(f"{prompt_text} (1-{len(calendars)}, or 'c' to cancel)", default="c")
         if choice.lower() == 'c':
             return None
-        
         try:
             idx = int(choice) - 1
             if 0 <= idx < len(calendars):
                 return calendars[idx]
-            else:
-                console.print("[red]Invalid selection. Please try again.[/red]")
+            console.print("[red]Invalid selection. Please try again.[/red]")
         except ValueError:
             console.print("[red]Invalid input. Please enter a number.[/red]")
 
 
 def get_date_range() -> tuple[Optional[str], Optional[str]]:
-    """
-    Prompts user for optional date range filtering.
-    
-    Returns:
-        Tuple of (time_min, time_max) in RFC3339 format, or (None, None)
-    """
-    use_range = Confirm.ask("Do you want to filter by date range?", default=False)
-    
-    if not use_range:
+    """Prompts user for optional date range filtering"""
+    if not Confirm.ask("Do you want to filter by date range?", default=False):
         return None, None
     
     console.print("\n[cyan]Enter dates in YYYY-MM-DD format[/cyan]")
+    time_min = time_max = None
     
-    # Get start date
     while True:
         start_date_str = Prompt.ask("Start date (leave empty for no start limit)", default="")
         if not start_date_str:
-            time_min = None
             break
         try:
-            start_date = datetime.strptime(start_date_str, "%Y-%m-%d")
-            time_min = start_date.isoformat() + 'Z'
+            time_min = datetime.strptime(start_date_str, "%Y-%m-%d").isoformat() + 'Z'
             break
         except ValueError:
             console.print("[red]Invalid date format. Use YYYY-MM-DD[/red]")
     
-    # Get end date
     while True:
         end_date_str = Prompt.ask("End date (leave empty for no end limit)", default="")
         if not end_date_str:
-            time_max = None
             break
         try:
-            end_date = datetime.strptime(end_date_str, "%Y-%m-%d")
-            # Set to end of day
-            end_date = end_date.replace(hour=23, minute=59, second=59)
+            end_date = datetime.strptime(end_date_str, "%Y-%m-%d").replace(hour=23, minute=59, second=59)
             time_max = end_date.isoformat() + 'Z'
             break
         except ValueError:
@@ -135,12 +98,7 @@ def get_date_range() -> tuple[Optional[str], Optional[str]]:
 
 
 def clone_calendar_events(calendar_service: CalendarService):
-    """
-    Main workflow for cloning events between calendars.
-    
-    Args:
-        calendar_service: Authenticated CalendarService instance
-    """
+    """Main workflow for cloning events between calendars"""
     console.print("\n[bold cyan]═══ Clone Calendar Events ═══[/bold cyan]\n")
     
     try:
@@ -213,17 +171,29 @@ def clone_calendar_events(calendar_service: CalendarService):
             console.print("[yellow]Operation cancelled.[/yellow]")
             return
         
-        # Perform cloning
+        # Perform cloning with progress bar
         console.print("\n[bold green]Cloning events...[/bold green]")
         
-        with console.status("[bold green]Processing events...") as status:
+        with Progress(
+            SpinnerColumn(),
+            TextColumn("[progress.description]{task.description}"),
+            BarColumn(),
+            TaskProgressColumn(),
+            console=console
+        ) as progress:
+            task = progress.add_task("[cyan]Cloning events...", total=event_count)
+            
+            def update_progress(completed, total):
+                progress.update(task, completed=completed)
+            
             results = event_cloner.clone_events(
                 source_calendar_id=source_cal['id'],
                 destination_calendar_id=dest_cal['id'],
                 time_min=time_min,
                 time_max=time_max,
                 include_attendees=include_attendees,
-                include_reminders=include_reminders
+                include_reminders=include_reminders,
+                progress_callback=update_progress
             )
         
         # Display results

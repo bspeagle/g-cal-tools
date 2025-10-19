@@ -4,9 +4,10 @@ Google Calendar Service Wrapper
 Provides high-level interface for Google Calendar API operations.
 """
 
-from typing import List, Dict, Optional, Any
+from typing import List, Dict, Optional, Any, Callable
 from datetime import datetime
 from googleapiclient.errors import HttpError
+from googleapiclient.http import BatchHttpRequest
 
 
 class CalendarServiceError(Exception):
@@ -168,14 +169,18 @@ class CalendarService:
     def batch_create_events(
         self, 
         calendar_id: str, 
-        events_data: List[Dict[str, Any]]
+        events_data: List[Dict[str, Any]],
+        batch_size: int = 50,
+        progress_callback: Optional[Callable[[int, int], None]] = None
     ) -> Dict[str, Any]:
         """
-        Creates multiple events in batch.
+        Creates multiple events using Google's batch API.
         
         Args:
             calendar_id: Calendar identifier
             events_data: List of event data dictionaries
+            batch_size: Number of requests per batch (max 100, default 50)
+            progress_callback: Optional callback(completed, total) for progress
             
         Returns:
             Dictionary with success/failure counts and details
@@ -187,15 +192,50 @@ class CalendarService:
             'errors': []
         }
         
-        for event_data in events_data:
+        # Process events in batches
+        for i in range(0, len(events_data), batch_size):
+            batch_events = events_data[i:i + batch_size]
+            batch = self.service.new_batch_http_request()
+            
+            # Create callback for each request in batch
+            def create_callback(event_summary):
+                def callback(request_id, response, exception):
+                    if exception:
+                        results['failed'] += 1
+                        results['errors'].append({
+                            'event': event_summary,
+                            'error': str(exception)
+                        })
+                    else:
+                        results['success'] += 1
+                return callback
+            
+            # Add all events to the batch
+            for event_data in batch_events:
+                request = self.service.events().insert(
+                    calendarId=calendar_id,
+                    body=event_data,
+                    supportsAttachments=True
+                )
+                batch.add(request, callback=create_callback(
+                    event_data.get('summary', 'Unknown')
+                ))
+            
+            # Execute the batch
             try:
-                self.create_event(calendar_id, event_data)
-                results['success'] += 1
-            except CalendarServiceError as e:
-                results['failed'] += 1
+                batch.execute()
+            except Exception as e:
+                # If entire batch fails, mark all as failed
+                failed_count = len(batch_events)
+                results['failed'] += failed_count
                 results['errors'].append({
-                    'event': event_data.get('summary', 'Unknown'),
-                    'error': str(e)
+                    'event': 'Batch request',
+                    'error': f'Batch failed: {str(e)}'
                 })
+            
+            # Report progress
+            if progress_callback:
+                completed = min(i + batch_size, len(events_data))
+                progress_callback(completed, len(events_data))
         
         return results

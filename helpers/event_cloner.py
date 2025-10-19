@@ -75,10 +75,11 @@ class EventCloner:
         time_min: Optional[str] = None,
         time_max: Optional[str] = None,
         include_attendees: bool = True,
-        include_reminders: bool = True
+        include_reminders: bool = True,
+        progress_callback: Optional[Any] = None
     ) -> Dict[str, Any]:
         """
-        Clones events from source calendar to destination calendar.
+        Clones events from source calendar to destination calendar using batch API.
         
         Args:
             source_calendar_id: Source calendar identifier
@@ -87,6 +88,7 @@ class EventCloner:
             time_max: RFC3339 timestamp for latest event (optional)
             include_attendees: Whether to copy attendee information
             include_reminders: Whether to copy reminder settings
+            progress_callback: Optional callback(completed, total) for progress
             
         Returns:
             Dictionary with cloning statistics and results
@@ -115,7 +117,8 @@ class EventCloner:
             })
             return results
         
-        # Clone each event
+        # Prepare all events for cloning
+        events_to_clone = []
         for event in events:
             try:
                 # Skip cancelled events
@@ -133,20 +136,29 @@ class EventCloner:
                 if not include_reminders:
                     cloned_event.pop('reminders', None)
                 
-                # Create event in destination calendar
-                self.calendar_service.create_event(
-                    calendar_id=destination_calendar_id,
-                    event_data=cloned_event
-                )
-                results['cloned'] += 1
+                events_to_clone.append(cloned_event)
                 
             except Exception as e:
                 results['failed'] += 1
+                results['skipped'] += 1
                 results['errors'].append({
                     'event': event.get('summary', 'Unknown Event'),
                     'start': event.get('start', {}).get('dateTime', 'Unknown'),
-                    'error': str(e)
+                    'error': f'Prepare failed: {str(e)}'
                 })
+        
+        # Batch create all events
+        if events_to_clone:
+            batch_results = self.calendar_service.batch_create_events(
+                calendar_id=destination_calendar_id,
+                events_data=events_to_clone,
+                batch_size=50,
+                progress_callback=progress_callback
+            )
+            
+            results['cloned'] = batch_results['success']
+            results['failed'] += batch_results['failed']
+            results['errors'].extend(batch_results['errors'])
         
         return results
     

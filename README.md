@@ -2,7 +2,6 @@
 
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![Google Calendar API](https://img.shields.io/badge/Google%20Calendar-API%20v3-4285F4?logo=google-calendar&logoColor=white)](https://developers.google.com/calendar)
-[![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Code Style](https://img.shields.io/badge/Code%20Style-Black-000000.svg)](https://github.com/psf/black)
 
 > **Your Swiss Army Knife for Google Calendar Operations** ⚓
@@ -438,16 +437,6 @@ pip install -r requirements.txt
 pip install -r requirements-dev.txt  # Coming soon
 ```
 
-### **Code Style**
-
-This project follows these guidelines:
-
-- **PEP 8**: Python style guide
-- **Type Hints**: For function signatures
-- **Docstrings**: Google-style docstrings
-- **Line Limit**: 300 lines per file (excluding Terraform)
-- **Modularity**: Separate concerns into helpers/
-
 ### **Running Tests**
 
 ```bash
@@ -594,31 +583,7 @@ Open an issue with:
 
 ---
 
-## 📄 License
-
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 🙏 Acknowledgments
-
-- **Google Calendar API**: For providing comprehensive calendar management capabilities
-- **Rich Library**: For beautiful terminal output
-- **Python Community**: For excellent libraries and tools
-
----
-
-## 📞 Contact
-
-**Project Maintainer**: Brian Speagle
-
-**Project Link**: [https://github.com/yourusername/g_cal_tools](https://github.com/yourusername/g_cal_tools)
-
----
-
 <div align="center">
-
-**Made with ⚓ by Beepboop**
 
 *Star ⭐ this repo if you find it useful!*
 
