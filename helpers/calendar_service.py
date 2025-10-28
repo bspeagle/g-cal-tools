@@ -169,6 +169,114 @@ class CalendarService:
         except HttpError as error:
             raise CalendarServiceError(f"Failed to create event: {error}")
     
+    def update_event(
+        self, 
+        calendar_id: str, 
+        event_id: str,
+        event_data: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        Updates an existing event in the specified calendar.
+        
+        Args:
+            calendar_id: Calendar identifier
+            event_id: Event identifier to update
+            event_data: Updated event data dictionary
+            
+        Returns:
+            Updated event dictionary
+            
+        Raises:
+            CalendarServiceError: If API call fails
+        """
+        try:
+            event = self.service.events().update(
+                calendarId=calendar_id,
+                eventId=event_id,
+                body=event_data
+            ).execute()
+            return event
+            
+        except HttpError as error:
+            raise CalendarServiceError(f"Failed to update event: {error}")
+    
+    def delete_event(
+        self, 
+        calendar_id: str, 
+        event_id: str
+    ) -> None:
+        """
+        Deletes an event from the specified calendar.
+        
+        Args:
+            calendar_id: Calendar identifier
+            event_id: Event identifier to delete
+            
+        Raises:
+            CalendarServiceError: If API call fails
+        """
+        try:
+            self.service.events().delete(
+                calendarId=calendar_id,
+                eventId=event_id
+            ).execute()
+            
+        except HttpError as error:
+            raise CalendarServiceError(f"Failed to delete event: {error}")
+    
+    def search_events_by_title(
+        self, 
+        calendar_id: str,
+        title_query: str,
+        time_min: Optional[str] = None,
+        time_max: Optional[str] = None,
+        case_sensitive: bool = False
+    ) -> List[Dict[str, Any]]:
+        """
+        Searches for events by title/summary text.
+        Uses list_events() and filters results by title match.
+        
+        Args:
+            calendar_id: Calendar identifier
+            title_query: Text to search for in event titles
+            time_min: RFC3339 timestamp for earliest event (optional)
+            time_max: RFC3339 timestamp for latest event (optional)
+            case_sensitive: Whether search should be case-sensitive
+            
+        Returns:
+            List of matching events
+            
+        Raises:
+            CalendarServiceError: If API call fails
+        """
+        try:
+            # Get all events in the time range
+            all_events = self.list_events(
+                calendar_id=calendar_id,
+                time_min=time_min,
+                time_max=time_max
+            )
+            
+            # Filter by title match
+            matching_events = []
+            for event in all_events:
+                summary = event.get('summary', '')
+                
+                # Perform case-sensitive or case-insensitive search
+                if case_sensitive:
+                    if title_query in summary:
+                        matching_events.append(event)
+                else:
+                    if title_query.lower() in summary.lower():
+                        matching_events.append(event)
+            
+            return matching_events
+            
+        except CalendarServiceError:
+            raise  # Re-raise calendar service errors
+        except Exception as error:
+            raise CalendarServiceError(f"Failed to search events: {error}")
+    
     def batch_create_events(
         self, 
         calendar_id: str, 

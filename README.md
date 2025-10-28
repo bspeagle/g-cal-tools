@@ -426,6 +426,9 @@ Wrapper for Google Calendar API operations.
 - `get_calendar_info(calendar_id)`: Gets calendar details
 - `list_events(calendar_id, time_min, time_max)`: Fetches events
 - `create_event(calendar_id, event_data)`: Creates new event
+- `update_event(calendar_id, event_id, event_data)`: Updates existing event
+- `delete_event(calendar_id, event_id)`: Deletes event
+- `search_events_by_title(calendar_id, title_query, time_min, time_max, case_sensitive)`: Searches events by title
 - `batch_create_events(calendar_id, events_data)`: Bulk event creation
 
 #### **`helpers/event_cloner.py`**
@@ -445,6 +448,8 @@ Event cloning logic and field management.
 | `/calendarList` | GET | List accessible calendars |
 | `/calendars/{id}/events` | GET | Fetch events from calendar |
 | `/calendars/{id}/events` | POST | Create new events |
+| `/calendars/{id}/events/{eventId}` | PUT | Update existing event |
+| `/calendars/{id}/events/{eventId}` | DELETE | Delete event |
 | `/calendars/{id}` | GET | Get calendar metadata |
 
 ### **API Scopes**
